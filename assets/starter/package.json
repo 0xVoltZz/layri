@@ -1,0 +1,27 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.2",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "up": "docker compose up -d --build",
+    "dev:db": "docker compose up -d db",
+    "dev:api": "bun run --cwd apps/api dev",
+    "dev:web": "bun run --cwd apps/web dev",
+    "db:generate": "bun run --cwd apps/api db:generate",
+    "build": "bun run --cwd apps/web build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "check": "bun scripts/check-code.ts && bun run typecheck",
+    "test": "bun test tests/checker.test.ts tests/config.test.ts tests/config-release.test.ts tests/security.unit.test.ts",
+    "test:security": "bun test tests/security.unit.test.ts",
+    "test:integration": "bun test tests/security.integration.test.ts",
+    "test:integration:local": "bun scripts/test-integration.ts",
+    "test:browser": "bunx --bun playwright test -c tests/browser/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.2",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,6 @@
+# Keep package scripts from expanding .env before the project launcher reads it.
+env = false
+
+# Installs only versions published at least 14 days ago, for direct and transitive packages.
+[install]
+minimumReleaseAge = 1209600

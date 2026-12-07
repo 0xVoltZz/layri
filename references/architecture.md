@@ -1,0 +1,42 @@
+# Architecture and delivery
+
+## Pick the smallest build that meets the brief
+
+Keep a working repository's framework, routes and conventions unless the requested outcome needs a change. For a new build, choose between Next.js App Router and React with Vite based on the audience, public search requirements, data and hosting. Next.js also uses React.
+
+| Project need | Starting point |
+| --- | --- |
+| Public business, service, editorial or product pages where discovery matters | Next.js App Router. Prerender public pages by default. Use `output: 'export'` when all routes can be generated at build time and frontend deployment needs only static files. A business brochure site qualifies. |
+| Public pages that need request-time data, preview, revalidation or server-side sessions | Next.js App Router with a Bun server. Keep public content statically generated where possible. Use dynamic rendering only for routes that need it. |
+| Signed-in dashboard, internal tool or interaction-heavy prototype with no public discovery requirement | React + Vite. Use client routing and data libraries only when the app's complexity calls for them. Add a backend when the workflow needs it. |
+| Public site plus private dashboard | One Next.js app can cover both. Deploy them separately only when release, permissions or architecture requirements call for it. Verify that private content stays out of public HTML, caches and search. |
+
+Treat Next.js components as server components by default. Add client components at the boundary where hooks, browser APIs or interactive state are needed. A static export can call a separately hosted API. Cookies read on the Next server, server actions, request-time routes, ISR and the default image optimizer require a different deployment shape. Use the host for redirects, headers and correct 404s in a static export. Check actual HTML, direct-navigation URLs and deployment capabilities. [Next.js static export](https://nextjs.org/docs/app/guides/static-exports) · [Next.js deployment](https://nextjs.org/docs/app/getting-started/deploying) · [Vite production hosting](https://vite.dev/guide/static-deploy.html)
+
+TypeScript and Bun are the defaults for new projects. Use Bun for installation, scripts, executable tooling and JavaScript runtime, with `bun.lock` and `bun install --frozen-lockfile` in reproducible builds. Use `bunx` where an executable runner is needed. In an existing project, follow its declared package manager, lockfile, scripts, and CI. Do not migrate its toolchain as part of a small feature or design edit.
+
+For Next.js, put `bun --bun next dev`, `bun --bun next build` and `bun --bun next start` in project scripts to override the Node shebang. Verify native dependencies and the exact production image or host with a clean install, build, start and representative requests. If a provider requires a different runtime, identify a Bun-capable host or explain the incompatibility before changing runtime. [Bun's Next.js guide](https://bun.com/guides/ecosystem/nextjs) · [Bun runtime flags](https://bun.com/docs/runtime)
+
+## Forms and backend
+
+Choose the staff workflow from intake. A visible phone, WhatsApp or email link needs no server for that action. A form submission needs a real endpoint. Use Hono for project-owned API behavior, PostgreSQL + Drizzle for persistent application data, and Bun to run the server. A brochure site that stores no data can ship without a database. If an existing application provides the approved form or CRM workflow, integrate at its established boundary. [Hono on Bun](https://hono.dev/docs/getting-started/bun) · [Drizzle with PostgreSQL](https://orm.drizzle.team/docs/get-started/postgresql-new)
+
+| What staff wants | Implementation |
+| --- | --- |
+| Requests in an inbox | On the server, send to a configured team address using a verified sender. Set `Reply-To` to the validated visitor address when appropriate. Confirm acceptance by the email provider before showing success, or show that a durable queue accepted it. Confirm the test message reached the approved test inbox. Persist request data only when the brief requires retained submissions or durable retries. |
+| Requests in a dashboard | Persist the submission, then confirm it. Give authorized staff a simple list and detail screen. Add assignment, statuses, filters or exports only when staff need them. |
+| Dashboard and email | Save the submission once in PostgreSQL. Use the same record as the source for dashboard and notification. For durable retries, enqueue the notification in the same transaction and track delivery separately. Reuse the submission on retry and use provider idempotency where supported. Reconcile unknown delivery outcomes before resending. |
+
+- Prefer same-origin `/api` routing. Hono can serve a Vite build or a static Next.js export with route-aware file serving, sit behind the same reverse proxy as Next.js, or mount in Next.js route handlers when a single deployment fits. Keep browser bundles free of database and mail code. Test the selected integration and preserve cookies, status codes and methods across any proxy. [Hono's Next.js adapter](https://hono.dev/docs/getting-started/nextjs)
+- Validate types, length and required fields on the server. Limit request size and rate, add abuse controls where needed, and show accessible pending, error and success states. Derive destinations and email sender settings on the server. Route demo mail to a sandbox. Confirm real destinations before sending any externally visible test.
+- Protect staff routes and API data with server-side authentication and authorization. Apply data retention and access rules to the collected fields, logs, mail and backups. Keep secrets in server environment variables, document their names in `.env.example`, and avoid recording message bodies or sensitive values in logs.
+- Inspect the schema and migration ownership of an existing database first. Adopt its migration history or baseline it without recreating existing records. Generate and review only the Drizzle migrations the project owns. Apply them once with the deployment's migration role and use a limited application role for requests. Verify migrations against fresh and representative existing data, with backup and restore procedures for production. Use transactions and uniqueness constraints where retries or concurrent writes could leave inconsistent state.
+
+## Run and deploy
+
+- Default to a Docker build and runnable Compose configuration for the services needed. Use a Bun base image for JavaScript services and a persistent volume or managed PostgreSQL for data. Build static artifacts with Bun and serve them with a suitable static host or container. Set up app health checks and keep production database ports private.
+- If Docker is unavailable, run the same build and start scripts directly with Bun. Connect to local or managed PostgreSQL if data must persist. For server deployments, supervise the process, keep secrets external and put a TLS reverse proxy in front where appropriate. Smoke test the path that will actually run. [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting)
+- Cloudflare is optional. Use the deployment's existing domain and HTTPS route, a provider preview, or local preview as appropriate. Configure any tunnel as an opt-in Compose profile or separate override and start it only when sharing is authorized. Keep demos private when required. Verify production and preview routes independently. [Docker Compose profiles](https://docs.docker.com/compose/how-tos/profiles/)
+- Use [the bundled starter](../assets/starter/) only when its Vite/Hono/PostgreSQL demo monorepo already matches the project. Follow [the starter stack](stack.md), [API](api.md), [database](database.md), [web](web.md), [structure](structure-and-rules.md) and [Docker](docker.md) recipes where their conventions apply. This architecture guide governs scope, Bun commands and optional services. Check demo wiring and share-profile settings when adapting it. Use [the VPS recipe](deploy-vps.md) only for the matching deployment target with authorized access.
+
+A read-only demo or a UI prototype can use illustrative fixtures. Use [the sandbox recipe](demo-mode.md) when a shared demo must let visitors create or modify isolated data across visits. Test from two independent sessions, including reset and direct links. Demo environments use illustrative data and sandbox integrations.

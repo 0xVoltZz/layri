@@ -1,0 +1,72 @@
+# Runs PostgreSQL and the app, with an optional Cloudflare tunnel for shared demos.
+name: ${COMPOSE_PROJECT_NAME:?Set a unique COMPOSE_PROJECT_NAME in the root .env; keep app for an existing app_db installation}
+
+services:
+  db:
+    image: postgres:17.10-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-app-local-only}
+      POSTGRES_DB: app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app-user-local-only}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ${DB_INIT_PATH:-./docker/db-init.sh}:/docker-entrypoint-initdb.d/init.sh:ro
+    ports:
+      - "127.0.0.1:${DB_PORT:-5450}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_PASSWORD: ${DB_PASSWORD:-app-local-only}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app-user-local-only}
+      DATABASE_URL: ${DATABASE_URL:-}
+      MIGRATE_URL: ${MIGRATE_URL:-}
+      TUNNEL_METRICS: ${TUNNEL_METRICS:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      API_BODY_MAX_BYTES: ${API_BODY_MAX_BYTES:-16384}
+      API_BODY_TIMEOUT_MS: ${API_BODY_TIMEOUT_MS:-5000}
+      API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-600}
+      API_MAX_BODY_READERS: ${API_MAX_BODY_READERS:-32}
+      API_MAX_TRANSACTIONS: ${API_MAX_TRANSACTIONS:-8}
+      DEMO_CREATE_PER_MINUTE: ${DEMO_CREATE_PER_MINUTE:-20}
+      DEMO_WRITE_PER_MINUTE: ${DEMO_WRITE_PER_MINUTE:-30}
+      DEMO_RESET_PER_MINUTE: ${DEMO_RESET_PER_MINUTE:-2}
+      DEMO_MAX_SANDBOXES: ${DEMO_MAX_SANDBOXES:-500}
+      DEMO_MAX_TASKS_PER_SANDBOX: ${DEMO_MAX_TASKS_PER_SANDBOX:-200}
+      DEMO_IDLE_DAYS: ${DEMO_IDLE_DAYS:-7}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8800}:3000"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 6
+
+  tunnel:
+    profiles: [share]
+    image: cloudflare/cloudflared:2026.10.6
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://app:3000
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  db:

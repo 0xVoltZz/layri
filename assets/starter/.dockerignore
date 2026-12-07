@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.vite
+.git
+.env
+.env.*
+docs
+*.pdf
+.DS_Store
+**/test-results
+**/playwright-report
+**/coverage

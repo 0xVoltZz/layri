@@ -1,0 +1,4 @@
+interface:
+  display_name: "Layri — ليري"
+  short_description: "تصميم وبناء مواقع واضحة ومتقنة وسهلة التطوير"
+  default_prompt: "استخدم $layri لتصميم وبناء موقعي، مع تجربة واضحة وتوثيق يناسب حجم المشروع."

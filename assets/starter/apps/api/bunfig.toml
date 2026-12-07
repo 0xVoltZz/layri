@@ -1,0 +1,2 @@
+# The project launcher loads the root .env with the shared literal format.
+env = false

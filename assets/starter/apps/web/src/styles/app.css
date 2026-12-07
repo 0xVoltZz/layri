@@ -1,0 +1,4 @@
+/* App stylesheet: Tailwind, the shared theme, and the UI package as a class source. */
+@import 'tailwindcss';
+@import '@app/ui/theme.css';
+@source '../../../../packages/ui/src';
